@@ -14,9 +14,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GitHub Wrapped 2026 – Your Year in Code on GitHub",
+  title: "GitHub Wrapped 2026 – Rewind your GitHub year",
   description:
-    "Type a GitHub username. We replay your 2026 as a story: commits, streaks, stars, languages. Then you get a card to share.",
+    "Explore a GitHub user's 2026 activity as a story, download a share card, or compare two profiles.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { COLOR, STYLES, THEMES, type CardStyle } from "@/lib/theme";
+import { cardThemeIndex, COLOR, STYLES, THEMES, type CardStyle } from "@/lib/theme";
 import { MONTHS, USERNAME_RE, WEEKDAYS, YEAR, type Wrapped } from "@/lib/types";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -77,15 +77,20 @@ function StreakSlide({ d }: SlideProps) {
   return (
     <div className="slide">
       <div className="kicker in">Longest streak</div>
-      <div className="lead in d1">{days > 1 ? "Consistency is key. You didn't miss a day for" : "Every streak starts with one day. Your best run:"}</div>
+      <div className="lead in d1">Your longest run of active days</div>
       <div className="display huge pop" style={{ color: COLOR.lime, marginTop: 6 }}><CountUp value={days} ms={1100} /></div>
-      <div className="display in d2" style={{ fontSize: 40 }}>{days === 1 ? "day." : "days straight."}</div>
+      <div className="display in d2" style={{ fontSize: 40 }}>{days === 1 ? "day" : "days"}</div>
       <div className="streak-row" aria-hidden>
         {Array.from({ length: squares }, (_, i) => <i key={i} style={{ animationDelay: `${0.6 + i * 0.07}s` }} />)}
       </div>
       <div className="foot in d4">{start && `${shortDate(start)} → ${shortDate(end)}`}<br />Your best run of {d.year}</div>
     </div>
   );
+}
+
+function numberStyle(value: number, max: number) {
+  const size = Math.min(max, 340 / (fmt(value).length * 0.78));
+  return { "--stat-mobile": `${size / 3.9}cqw`, "--stat-max": `${size}px` } as React.CSSProperties;
 }
 
 function CommitsSlide({ d }: SlideProps) {
@@ -100,7 +105,7 @@ function CommitsSlide({ d }: SlideProps) {
       </div>
       <div style={{ position: "relative", display: "flex", flexDirection: "column", flex: 1 }}>
         <div className="kicker in">Total commits</div>
-        <div className="display pop" style={{ fontSize: "clamp(72px, 24vw, 112px)", marginTop: 40 }}><CountUp value={d.totalCommits} /></div>
+        <div className="display pop stat-number" style={{ ...numberStyle(d.totalCommits, 112), marginTop: 40 }}><CountUp value={d.totalCommits} /></div>
         <div className="lead in d2">Typing, clicking, shipping. That&apos;s {perDay.toFixed(1)} commits a day.</div>
         <div className="foot in d3">That&apos;s a lot of code shipped</div>
       </div>
@@ -114,7 +119,7 @@ function MonthSlide({ d }: SlideProps) {
     <div className="slide">
       <div className="kicker in">Most productive month</div>
       <div className="lead in d1">Every coder has a moment. Yours was</div>
-      <div className="display pop" style={{ fontSize: "clamp(56px, 17vw, 78px)", marginTop: 10 }}>{MONTHS[d.topMonth.index]}</div>
+      <div className="display pop story-month">{MONTHS[d.topMonth.index]}</div>
       <div className="lead in d2" style={{ fontSize: 20 }}>{fmt(d.topMonth.count)} contributions in {d.topMonth.days} days.</div>
       <div className="months" aria-hidden>
         {d.months.map((m, i) => (
@@ -154,7 +159,7 @@ function StarsSlide({ d }: SlideProps) {
       <div className="kicker in">Stars</div>
       <div className="lead in d1">People noticed.</div>
       <div className="star pop" aria-hidden>★</div>
-      <div className="display pop" style={{ fontSize: "clamp(80px, 26vw, 120px)", color: COLOR.lime, animationDelay: ".15s" }}><CountUp value={d.stars} /></div>
+      <div className="display pop stat-number" style={{ ...numberStyle(d.stars, 120), color: COLOR.lime, animationDelay: ".15s" }}><CountUp value={d.stars} /></div>
       <div className="lead in d2">stars across your repositories.</div>
       <div className="foot in d3">Keep shipping things people love</div>
     </div>
@@ -185,33 +190,43 @@ function SummarySlide({ d, style, theme, setStyle, setTheme, replay, mock }: Sli
 }) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const q = `u=${encodeURIComponent(d.username)}&style=${style}&theme=${theme}${mock ? "&mock=1" : ""}`;
   const src = `/api/card?${q}`;
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/${d.year}?${q}` : "";
-  const loaded = loadedSrc === src;
+  const previewSrc = retry ? `${src}&retry=${retry}` : src;
+  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/${d.year}?${q}&s=summary` : "";
+  const loaded = loadedSrc === previewSrc;
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(false), 1800);
+    return () => clearTimeout(timeout);
+  }, [copied]);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(shareUrl);
+      setCopyError(false);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch { /* clipboard blocked */ }
+    } catch { setCopyError(true); }
   }
 
   return (
     <div className="slide summary">
       <div className="kicker">Your {d.year} card</div>
       <div className={`card${style === "OG" ? " og" : ""}`}>
-        {!loaded && <div className="ld mono">Rendering…</div>}
+        {!loaded && <div className="ld mono">{failedSrc === previewSrc ? <button onClick={() => setRetry((i) => i + 1)}>Card failed to load. Retry →</button> : "Rendering…"}</div>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={src} src={src} alt={`@${d.username}'s ${d.year} GitHub Wrapped card`} onLoad={() => setLoadedSrc(src)} style={{ opacity: loaded ? 1 : 0 }} />
+        <img key={previewSrc} src={previewSrc} alt={`@${d.username}'s ${d.year} GitHub Wrapped card`} onLoad={() => setLoadedSrc(previewSrc)} onError={() => setFailedSrc(previewSrc)} style={{ opacity: loaded ? 1 : 0 }} />
       </div>
       <div className="seg" role="group" aria-label="Card style">
-        {STYLES.map((s) => <button key={s} className={s === style ? "on" : ""} onClick={() => setStyle(s)}>{s}</button>)}
+        {STYLES.map((s) => <button key={s} className={s === style ? "on" : ""} aria-pressed={s === style} onClick={() => setStyle(s)}>{s}</button>)}
       </div>
       <div className="seg" role="group" aria-label="Card colour">
         {THEMES.map((t, i) => (
-          <button key={t.name} className={`swatch${i === theme ? " on" : ""}`} style={{ background: t.bg }} onClick={() => setTheme(i)} aria-label={t.name} title={t.name} />
+          <button key={t.name} className={`swatch${i === theme ? " on" : ""}`} style={{ background: t.bg }} onClick={() => setTheme(i)} aria-pressed={i === theme} aria-label={t.name} title={t.name} />
         ))}
       </div>
       <div className="actions">
@@ -223,8 +238,9 @@ function SummarySlide({ d, style, theme, setStyle, setTheme, replay, mock }: Sli
         </a>
         <button className="ghost" style={{ justifyContent: "center" }} onClick={replay}>↺ Replay</button>
       </div>
+      {copyError && <p className="note" role="alert">Clipboard unavailable. Copy this link: <input aria-label="Share link" readOnly value={shareUrl} onFocus={(e) => e.target.select()} /></p>}
       <div className="actions">
-        <Link className="ghost" style={{ justifyContent: "center" }} href={`/compare?a=${encodeURIComponent(d.username)}`}>Compare with a friend</Link>
+        <Link className="ghost" style={{ justifyContent: "center" }} href={`/compare?a=${encodeURIComponent(d.username)}${mock ? "&mock=1" : ""}`}>Compare with a friend</Link>
         <Link className="ghost" style={{ justifyContent: "center" }} href="/">Unwrap another</Link>
       </div>
       {d.source === "sample" && (
@@ -238,7 +254,7 @@ function SummarySlide({ d, style, theme, setStyle, setTheme, replay, mock }: Sli
 
 type Story = { id: string; bg: string; duration: number; render: () => React.ReactNode };
 
-const LOAD_STEPS = ["Stalking your GitHub...", "Counting your commits...", "Mining your code history...", "Wrapping it up..."];
+const LOAD_STEPS = ["Loading your profile…", "Reading your contribution history…", "Finding your most active days…", "Building your recap…"];
 
 function Loader({ username, error }: { username: string; error: string | null }) {
   const [pct, setPct] = useState(4);
@@ -265,7 +281,7 @@ function Loader({ username, error }: { username: string; error: string | null })
       <div className="pct">Fetching {YEAR} · {Math.round(pct)}%</div>
       <div className="who display">@{username}</div>
       <div className="msg">{LOAD_STEPS[step]}</div>
-      {step < LOAD_STEPS.length - 1 && <div className="next">Next up: {LOAD_STEPS[step + 1].replace("...", "").toLowerCase()}.</div>}
+      {step < LOAD_STEPS.length - 1 && <div className="next">Next up: {LOAD_STEPS[step + 1].replace("…", "").toLowerCase()}.</div>}
       <div className="track"><i style={{ width: `${pct}%` }} /></div>
     </div>
   );
@@ -277,17 +293,24 @@ export default function StoryPlayer() {
   const mock = params.get("mock") === "1";
   const username = USERNAME_RE.test(rawUser) ? rawUser : "";
 
+  return <Player key={`${username}:${mock}`} username={username} mock={mock} />;
+}
+
+function Player({ username, mock }: { username: string; mock: boolean }) {
+  const params = useSearchParams();
   const [data, setData] = useState<Wrapped | null>(null);
   const [error, setError] = useState<string | null>(username ? null : "Add ?u=<github-username> to the URL.");
-  const [index, setIndex] = useState(0);
+  const [slideId, setSlideId] = useState(() => params.get("s"));
   const [paused, setPaused] = useState(false);
-  const [runKey, setRunKey] = useState(0);
+  const [holding, setHolding] = useState(false);
   const [style, setStyle] = useState<CardStyle>(() => {
     const s = params.get("style");
     return (STYLES as readonly string[]).includes(s ?? "") ? (s as CardStyle) : "Bento";
   });
-  const [theme, setTheme] = useState(() => Math.abs(Number(params.get("theme") ?? 0)) % THEMES.length || 0);
-  const resumeAt = useRef(params.get("s"));
+  const [theme, setTheme] = useState(() => cardThemeIndex(params.get("theme")));
+  const stopped = paused || holding;
+  const pausedRef = useRef(stopped);
+  useEffect(() => { pausedRef.current = stopped; }, [stopped]);
   const barRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -300,7 +323,7 @@ export default function StoryPlayer() {
         if (!r.ok) throw new Error(json.error ?? "Could not load GitHub data.");
         // Keep the loader on screen briefly so it reads as a reveal, not a flash.
         await new Promise((res) => setTimeout(res, Math.max(0, 1800 - (Date.now() - started))));
-        setData(json as Wrapped);
+        if (!ctrl.signal.aborted) setData(json as Wrapped);
       })
       .catch((e) => { if (!ctrl.signal.aborted) setError(e.message); });
     return () => ctrl.abort();
@@ -322,17 +345,10 @@ export default function StoryPlayer() {
     return s;
   }, [data]);
 
-  // Jump to ?s=<slide> once data arrives (shared links).
-  useEffect(() => {
-    if (!stories.length || !resumeAt.current) return;
-    const i = stories.findIndex((s) => s.id === resumeAt.current);
-    resumeAt.current = null;
-    if (i > 0) setIndex(i);
-  }, [stories]);
-
+  const index = Math.max(0, stories.findIndex((s) => s.id === slideId));
   const current = stories[index];
   const last = stories.length - 1;
-  const go = useCallback((i: number) => setIndex(Math.max(0, Math.min(last, i))), [last]);
+  const go = useCallback((i: number) => setSlideId(stories[Math.max(0, Math.min(last, i))]?.id ?? null), [stories, last]);
   const next = useCallback(() => go(index + 1), [go, index]);
   const prev = useCallback(() => go(index - 1), [go, index]);
 
@@ -351,20 +367,26 @@ export default function StoryPlayer() {
     let elapsed = 0;
     let lastT = performance.now();
     let raf = 0;
+    const resetClock = () => { lastT = performance.now(); };
     const tick = (t: number) => {
-      if (!paused && !document.hidden) elapsed += t - lastT;
+      if (!pausedRef.current && !document.hidden) elapsed += t - lastT;
       lastT = t;
       const p = Math.min(1, elapsed / current.duration);
       if (barRef.current) barRef.current.style.width = `${p * 100}%`;
       if (p >= 1) { next(); return; }
       raf = requestAnimationFrame(tick);
     };
+    document.addEventListener("visibilitychange", resetClock);
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [current, paused, next, runKey]);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", resetClock);
+    };
+  }, [current, next]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest("button, a, input, select, textarea")) return;
       if (e.key === "ArrowRight") next();
       else if (e.key === "ArrowLeft") prev();
       else if (e.key === " " && stories[index]?.id !== "summary") { e.preventDefault(); setPaused((p) => !p); }
@@ -374,15 +396,23 @@ export default function StoryPlayer() {
   }, [next, prev, index, stories]);
 
   // Press-and-hold pauses; a quick tap navigates.
-  const press = useRef<{ t: number; timer: ReturnType<typeof setTimeout> | null }>({ t: 0, timer: null });
-  const onDown = () => {
-    press.current.t = Date.now();
-    press.current.timer = setTimeout(() => setPaused(true), 220);
+  const press = useRef<{ t: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => () => { if (press.current) clearTimeout(press.current.timer); }, []);
+  const cancelPress = () => {
+    if (!press.current) return;
+    clearTimeout(press.current.timer);
+    press.current = null;
+    setHolding(false);
   };
-  const onUp = (dir: 1 | -1) => () => {
-    if (press.current.timer) clearTimeout(press.current.timer);
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    press.current = { t: Date.now(), timer: setTimeout(() => setHolding(true), 220) };
+  };
+  const onUp = (e: React.PointerEvent<HTMLDivElement>, dir: 1 | -1) => {
+    if (!e.isPrimary || !press.current) return;
     const held = Date.now() - press.current.t > 220;
-    setPaused(false);
+    cancelPress();
     if (!held) (dir === 1 ? next : prev)();
   };
 
@@ -392,12 +422,12 @@ export default function StoryPlayer() {
 
   return (
     <div className="stage">
-      <button className="side-btn" style={{ left: "calc(50% - min(50vw, (100dvh - 48px) * 195 / 844) - 66px)" }}
+      <button className="side-btn prev"
         onClick={prev} disabled={!data || index === 0} aria-label="Previous screen">←</button>
-      <button className="side-btn" style={{ right: "calc(50% - min(50vw, (100dvh - 48px) * 195 / 844) - 66px)" }}
+      <button className="side-btn next"
         onClick={next} disabled={!data || index >= last} aria-label="Next screen">→</button>
 
-      <div className={`phone${paused ? " paused" : ""}`} style={{ background: bg, color: fg }}>
+      <div className={`phone${stopped ? " paused" : ""}`} style={{ background: bg, color: fg }}>
         {data && (
           <div className="bars" aria-hidden>
             {stories.map((s, i) => (
@@ -421,15 +451,15 @@ export default function StoryPlayer() {
 
         {data && current && !isSummary && (
           <>
-            <div key={`${current.id}-${runKey}`} style={{ position: "absolute", inset: 0 }}>{current.render()}</div>
-            <div className="tap l" onPointerDown={onDown} onPointerUp={onUp(-1)} onPointerLeave={() => setPaused(false)} aria-hidden />
-            <div className="tap r" onPointerDown={onDown} onPointerUp={onUp(1)} onPointerLeave={() => setPaused(false)} aria-hidden />
+            <div key={current.id} style={{ position: "absolute", inset: 0 }}>{current.render()}</div>
+            <div className="tap l" onPointerDown={onDown} onPointerUp={(e) => onUp(e, -1)} onLostPointerCapture={cancelPress} aria-hidden />
+            <div className="tap r" onPointerDown={onDown} onPointerUp={(e) => onUp(e, 1)} onLostPointerCapture={cancelPress} aria-hidden />
           </>
         )}
 
         {data && isSummary && (
           <SummarySlide d={data} style={style} theme={theme} setStyle={setStyle} setTheme={setTheme} mock={mock}
-            replay={() => { setRunKey((k) => k + 1); setIndex(0); }} />
+            replay={() => { setPaused(false); go(0); }} />
         )}
       </div>
     </div>

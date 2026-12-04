@@ -17,9 +17,9 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-function User({ d, right }: { d: Wrapped; right?: boolean }) {
+function User({ d, right, mock }: { d: Wrapped; right?: boolean; mock: boolean }) {
   return (
-    <Link href={`/${YEAR}?u=${d.username}`} className={`cmp-user${right ? " right" : ""}`}>
+    <Link href={`/${YEAR}?u=${d.username}${mock ? "&mock=1" : ""}`} className={`cmp-user${right ? " right" : ""}`}>
       {d.avatarUrl
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={d.avatarUrl} alt="" />
@@ -75,14 +75,14 @@ async function CompareBody({ searchParams }: Props) {
 
   return (
     <>
-        {!pair && <div style={{ marginTop: 10 }}><CompareForm defaultA={a} defaultB={b} /></div>}
+        {!pair && <div style={{ marginTop: 10 }}><CompareForm defaultA={a} defaultB={b} mock={mock} /></div>}
         {error && <div className="err-box">{error}</div>}
         {pair && (
           <>
             <div className="cmp-head">
-              <User d={pair[0]} />
+              <User d={pair[0]} mock={mock} />
               <div className="cmp-vs display">vs</div>
-              <User d={pair[1]} right />
+              <User d={pair[1]} right mock={mock} />
             </div>
             <Row label="Commits" a={pair[0].totalCommits} b={pair[1].totalCommits} />
             <Row label="Longest streak" a={pair[0].longestStreak.days} b={pair[1].longestStreak.days} suffix="d" />
@@ -91,11 +91,11 @@ async function CompareBody({ searchParams }: Props) {
             <Row label="Stars" a={pair[0].stars} b={pair[1].stars} />
             <div className="verdict display">{verdict}</div>
             {pair.some((p) => p.source === "sample") && (
-              <p className="note" style={{ marginTop: 14 }}>Sample data: set GITHUB_TOKEN on the server for live stats.</p>
+              <p className="note" style={{ marginTop: 14 }}>{mock ? "Demo data." : "Sample data. Set GITHUB_TOKEN on the server for live stats."}</p>
             )}
             <div style={{ marginTop: 40 }}>
               <div className="mono" style={{ color: "#9a9a9a", marginBottom: 6 }}>Try another pair</div>
-              <CompareForm />
+              <CompareForm mock={mock} />
             </div>
           </>
         )}

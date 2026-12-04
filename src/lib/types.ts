@@ -34,3 +34,7 @@ export const WEEKDAYS = [
 export const YEAR = 2026;
 
 export const USERNAME_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/;
+
+export function isWrappedYear(year: number) {
+  return Number.isInteger(year) && year >= 2008 && year <= new Date().getUTCFullYear();
+}

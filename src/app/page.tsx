@@ -25,8 +25,7 @@ export default function Home() {
     <main>
       <div className="wrap">
         <div className="topbar">
-          <span><span className="dot" />Developers are unwrapping right now</span>
-          <span className="hide-sm mono">Open source clone</span>
+          <span><span className="dot" />GitHub activity recap</span>
         </div>
         <nav className="nav">
           <BrandLink />
@@ -38,8 +37,8 @@ export default function Home() {
 
         <section className="hero">
           <div>
-            <h1 className="display">Your year<span>in code.</span></h1>
-            <p>Type a GitHub username. We replay your {YEAR} as a story: commits, streaks, stars, languages. Then you get a card to share.</p>
+            <h1 className="display">Your {YEAR}<span>on GitHub.</span></h1>
+            <p>Enter a GitHub username to see their {YEAR} activity as a story and download a card of the highlights.</p>
             <UnwrapForm />
             <div className="hero-links">
               <Link href={`/${YEAR}?mock=1&u=demo`}>Watch a demo →</Link>
@@ -65,7 +64,7 @@ export default function Home() {
         <section className="section">
           <div className="mono" style={{ color: "var(--lime)" }}>Examples</div>
           <h2 className="display">Featured profiles</h2>
-          <p className="sub">Their {YEAR} cards in 4 styles and 5 colours, made from public GitHub data. Tap one to watch the full story.</p>
+          <p className="sub">Open a profile to see their recap and try a different card layout or colour.</p>
           <div className="featured">
             {FEATURED.map((f) => (
               <Link key={f.u} href={`/${YEAR}?u=${f.u}&theme=${f.theme}&style=${f.style}`} className="feat">

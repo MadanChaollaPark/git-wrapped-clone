@@ -1,9 +1,10 @@
-import { NextRequest } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import { recordWrap } from "@/lib/pulse";
 import { getWrapped, StatsError } from "@/lib/stats";
-import { USERNAME_RE, YEAR } from "@/lib/types";
+import { isWrappedYear, USERNAME_RE, YEAR } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
+  await connection();
   const params = request.nextUrl.searchParams;
   const username = (params.get("username") ?? "").trim().replace(/^@/, "");
   const year = Number(params.get("year") ?? YEAR);
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
   if (!USERNAME_RE.test(username)) {
     return Response.json({ error: "That doesn't look like a GitHub username." }, { status: 400 });
   }
-  if (!Number.isInteger(year) || year < 2008 || year > new Date().getUTCFullYear()) {
+  if (!isWrappedYear(year)) {
     return Response.json({ error: "Invalid year." }, { status: 400 });
   }
 

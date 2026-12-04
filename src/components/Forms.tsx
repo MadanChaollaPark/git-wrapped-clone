@@ -43,7 +43,7 @@ export function UnwrapForm() {
   );
 }
 
-export function CompareForm({ defaultA = "", defaultB = "" }: { defaultA?: string; defaultB?: string }) {
+export function CompareForm({ defaultA = "", defaultB = "", mock = false }: { defaultA?: string; defaultB?: string; mock?: boolean }) {
   const router = useRouter();
   const [a, setA] = useState(defaultA);
   const [b, setB] = useState(defaultB);
@@ -56,18 +56,20 @@ export function CompareForm({ defaultA = "", defaultB = "" }: { defaultA?: strin
       setError("Enter two GitHub usernames.");
       return;
     }
-    router.push(`/compare?a=${encodeURIComponent(x)}&b=${encodeURIComponent(y)}`);
+    const params = new URLSearchParams({ a: x, b: y });
+    if (mock) params.set("mock", "1");
+    router.push(`/compare?${params}`);
   }
 
   return (
     <form onSubmit={submit}>
       <div className="vs">
         <label className="field"><span className="at">@</span>
-          <input aria-label="First username" placeholder="you" value={a} onChange={(e) => setA(e.target.value)} />
+          <input aria-label="First username" placeholder="you" autoComplete="off" autoCapitalize="off" spellCheck={false} value={a} onChange={(e) => { setA(e.target.value); setError(null); }} />
         </label>
         <span className="x">vs</span>
         <label className="field"><span className="at">@</span>
-          <input aria-label="Second username" placeholder="a-friend" value={b} onChange={(e) => setB(e.target.value)} />
+          <input aria-label="Second username" placeholder="a-friend" autoComplete="off" autoCapitalize="off" spellCheck={false} value={b} onChange={(e) => { setB(e.target.value); setError(null); }} />
         </label>
         <button className="btn-lime" type="submit">Compare →</button>
       </div>

@@ -11,12 +11,16 @@ export const COLOR = {
 
 /** Share-card colour themes: background, foreground, accent. */
 export const THEMES = [
-  { name: "Lime", bg: COLOR.lime, fg: COLOR.ink, accent: COLOR.cobalt },
-  { name: "Cobalt", bg: COLOR.cobalt, fg: "#FFFFFF", accent: COLOR.lime },
-  { name: "Pink", bg: COLOR.pink, fg: COLOR.ink, accent: "#FFFFFF" },
-  { name: "Ink", bg: COLOR.ink, fg: COLOR.paper, accent: COLOR.green },
-  { name: "Tangerine", bg: COLOR.tangerine, fg: COLOR.ink, accent: COLOR.paper },
+  { name: "Lime", bg: COLOR.lime, fg: COLOR.ink, accent: COLOR.cobalt, accentText: "#FFFFFF" },
+  { name: "Cobalt", bg: COLOR.cobalt, fg: "#FFFFFF", accent: COLOR.lime, accentText: COLOR.ink },
+  { name: "Pink", bg: COLOR.pink, fg: COLOR.ink, accent: "#4A053D", accentText: "#FFFFFF" },
+  { name: "Ink", bg: COLOR.ink, fg: COLOR.paper, accent: COLOR.green, accentText: COLOR.ink },
+  { name: "Tangerine", bg: COLOR.tangerine, fg: COLOR.ink, accent: "#451C07", accentText: COLOR.paper },
 ];
 
 export const STYLES = ["Bento", "Headline", "Poster", "OG"] as const;
 export type CardStyle = (typeof STYLES)[number];
+
+export function cardThemeIndex(value: string | null) {
+  return Math.abs(Math.trunc(Number(value))) % THEMES.length || 0;
+}
